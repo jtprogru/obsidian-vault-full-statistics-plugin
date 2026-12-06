@@ -331,9 +331,21 @@ export class FullVaultMetricsCollector {
 				// files Obsidian has not paged in yet, and chunking down the
 				// parallelism here serialises that IO — measured as a 3-4x
 				// regression on cold batches in a 6k-note vault.
+				let vaultNotesByPath: Map<string, TFile> | undefined;
 				await Promise.allSettled(batch.map(async (path) => {
 					this.backlog.delete(path);
-					const file = this.vault.getAbstractFileByPath(path);
+					let file: TAbstractFile | null | undefined;
+					// A file URI can resolve to an external TFile with the same path as a vault note.
+					if (/^file:\//i.test(path)) {
+						vaultNotesByPath ??= new Map(this.vault.getMarkdownFiles().map(note => [note.path, note]));
+						file = vaultNotesByPath.get(path);
+						if (!file) {
+							if (this.data.has(path)) this.update(path, null);
+							return;
+						}
+					} else {
+						file = this.vault.getAbstractFileByPath(path);
+					}
 					if (file instanceof TFile) {
 						if (this.isExcluded(file)) {
 							this.update(path, null);
