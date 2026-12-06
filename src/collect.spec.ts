@@ -1,4 +1,5 @@
-import { Component, MetadataCache, TFile } from 'obsidian';
+import { EventEmitter } from 'node:events';
+import { Component, Events, MetadataCache, TFile, Vault } from 'obsidian';
 import { FullVaultMetricsCollector, NoteMetricsCollector, isPluginGeneratedNote } from './collect';
 import { FullVaultMetrics } from './metrics';
 
@@ -14,6 +15,135 @@ function makeMetrics(notes: number, links: number): FullVaultMetrics {
 	m.links = links;
 	return m;
 }
+
+describe('FullVaultMetricsCollector — vault membership', () => {
+	beforeEach(() => {
+		jest.useFakeTimers();
+		Object.defineProperty(globalThis, 'window', { configurable: true, value: globalThis });
+	});
+	afterEach(() => {
+		jest.restoreAllMocks();
+		jest.useRealTimers();
+		Reflect.deleteProperty(globalThis, 'window');
+	});
+
+	function startCollector() {
+		const vaultEvents = new EventEmitter();
+		const cacheEvents = new EventEmitter();
+		const files = new Map<string, TFile>();
+		const vaultNotes = new Set<TFile>();
+		const getMarkdownFiles = jest.fn(() => [...vaultNotes]);
+		const cachedRead = jest.fn(async (_file: TFile) => 'note body');
+		const vault = Object.assign(new Vault(), {
+			on: vaultEvents.on.bind(vaultEvents), getMarkdownFiles, cachedRead,
+			getAbstractFileByPath: (path: string) => files.get(path) ?? null,
+		});
+		const cache = Object.assign(new MetadataCache(), { on: cacheEvents.on.bind(cacheEvents) });
+		const metrics = new FullVaultMetrics();
+		const collector = new FullVaultMetricsCollector(new Component()).setVault(vault)
+			.setMetadataCache(cache).setFullVaultMetrics(metrics).setExcludedFolders(['Archive']).start();
+		return { vaultEvents, cacheEvents, cache, files, vaultNotes, getMarkdownFiles, cachedRead, metrics, collector };
+	}
+
+	test.each(['file:/tmp/external.md', 'file:///tmp/external.md'])('metadata changes ignore %s but update vault links', async (path) => {
+		const { vaultEvents, cacheEvents, cache, files, vaultNotes, cachedRead, metrics, collector } = startCollector();
+		const inside = Object.assign(new TFile(), { path: 'inside.md' });
+		vaultNotes.add(inside);
+		files.set(inside.path, inside);
+		vaultEvents.emit('create', inside);
+		await jest.runAllTimersAsync();
+		expect(metrics.links).toBe(0);
+		cachedRead.mockClear();
+		const trigger = jest.spyOn(Events.prototype, 'trigger');
+
+		const external = Object.assign(new TFile(), { path });
+		files.set(path, external); // Resolvable by path, but absent from getMarkdownFiles().
+		cacheEvents.emit('changed', external);
+		await jest.runAllTimersAsync();
+		expect(metrics.notes).toBe(1);
+		expect([...collector.listNotePaths()]).toEqual([inside.path]);
+		expect(cachedRead).not.toHaveBeenCalled();
+		expect(trigger).not.toHaveBeenCalledWith('updated');
+
+		jest.spyOn(cache, 'getFileCache').mockReturnValue({
+			frontmatterLinks: [{ key: 'source', link: 'other', original: '[[other]]' }],
+		});
+		cacheEvents.emit('changed', inside);
+		await jest.runAllTimersAsync();
+		expect(metrics.links).toBe(1);
+		expect(trigger).toHaveBeenCalledWith('updated');
+	});
+
+	test('reads the vault note when an external TFile resolves at the same path', async () => {
+		const { cacheEvents, files, vaultNotes, cachedRead, metrics } = startCollector();
+		const path = 'file:/tmp/shared.md';
+		const inside = Object.assign(new TFile(), { path });
+		const outside = Object.assign(new TFile(), { path });
+		vaultNotes.add(inside);
+		files.set(path, outside);
+		cachedRead.mockImplementation(async file => file === inside ? 'note' : 'external document body');
+
+		cacheEvents.emit('changed', outside);
+		await jest.runAllTimersAsync();
+		expect(metrics.notes).toBe(1);
+		expect(metrics.words).toBe(1);
+		expect(cachedRead).toHaveBeenCalledTimes(1);
+		expect(cachedRead.mock.calls[0][0]).toBe(inside);
+	});
+
+	test('uses vault membership for URI-shaped paths, including when a previously counted note leaves the vault', async () => {
+		const { vaultEvents, files, vaultNotes, getMarkdownFiles, cachedRead, metrics, collector } = startCollector();
+		const inside = Object.assign(new TFile(), { path: 'file:/inside.md' });
+		const outside = Object.assign(new TFile(), { path: 'file:/tmp/outside.md' });
+		vaultNotes.add(inside);
+		getMarkdownFiles.mockClear();
+		for (const file of [inside, outside]) {
+			files.set(file.path, file);
+			vaultEvents.emit('create', file);
+		}
+		await jest.runAllTimersAsync();
+		expect(metrics.notes).toBe(1);
+		expect([...collector.listNotePaths()]).toEqual([inside.path]);
+		expect(cachedRead.mock.calls).toEqual([[inside]]);
+		expect(getMarkdownFiles).toHaveBeenCalledTimes(1);
+
+		vaultNotes.delete(inside); // Still resolvable while the document is open.
+		vaultEvents.emit('delete', inside);
+		await jest.runAllTimersAsync();
+		expect(metrics.notes).toBe(0);
+		expect([...collector.listNotePaths()]).toEqual([]);
+		expect(cachedRead).toHaveBeenCalledTimes(1);
+	});
+
+	test('ordinary create, rename, exclusion and delete update the count without rescanning the vault', async () => {
+		const { vaultEvents, files, vaultNotes, getMarkdownFiles, metrics, collector } = startCollector();
+		const note = Object.assign(new TFile(), { path: 'inbox.md' });
+		vaultNotes.add(note);
+		files.set(note.path, note);
+		getMarkdownFiles.mockClear();
+		vaultEvents.emit('create', note);
+		await jest.runAllTimersAsync();
+		expect(metrics.notes).toBe(1);
+
+		for (const [path, counted] of [['Notes/renamed.md', true], ['Archive/renamed.md', false], ['back.md', true]] as const) {
+			const oldPath = note.path;
+			files.delete(oldPath);
+			note.path = path;
+			files.set(path, note);
+			vaultEvents.emit('rename', note, oldPath);
+			await jest.runAllTimersAsync();
+			expect(metrics.notes).toBe(counted ? 1 : 0);
+			expect([...collector.listNotePaths()]).toEqual(counted ? [path] : []);
+		}
+
+		files.delete(note.path);
+		vaultNotes.delete(note);
+		vaultEvents.emit('delete', note);
+		await jest.runAllTimersAsync();
+		expect(metrics.notes).toBe(0);
+		expect(getMarkdownFiles).not.toHaveBeenCalled();
+	});
+});
 
 describe("FullVaultMetricsCollector.update", () => {
 	let collector: FullVaultMetricsCollector;
