@@ -4,6 +4,8 @@ All notable changes to this plugin are recorded here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.26.1] - 2026-12-06
+
 ### Fixed
 - Opening an external Markdown file no longer adds it to the vault note count ([#78](https://github.com/jtprogru/obsidian-vault-full-statistics-plugin/issues/78)).
 
