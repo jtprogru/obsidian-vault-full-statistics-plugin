@@ -149,6 +149,12 @@ export const en = {
 			conceptFoldersPlaceholder: "e.g. 03. Concepts",
 		},
 
+		ratioFilters: {
+			desc: "Hide a note from this card if its folder or any tag matches, even if it also matches an own, source or concept rule. Includes subfolders and nested tags. Other statistics stay unchanged.",
+			folders: "Folders excluded from this card",
+			tags: "Tags excluded from this card",
+			tagPlaceholder: "e.g. #journal/daily",
+		},
 		sideViewHeading: "Side view",
 		toolsHeading: "Tools",
 
@@ -264,6 +270,9 @@ export const en = {
 
 		ratio: {
 			title: "Own vs source",
+			excluded: (rules: string) => `Excluded from this card: ${rules}`,
+			filteredEmpty: "No classified notes remain after exclusions.",
+			denominator: "Own and source percentages use own + source, without concepts.",
 			empty: "No notes classified yet — tag some notes (see settings).",
 			own: "own",
 			source: "source",

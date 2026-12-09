@@ -464,19 +464,19 @@ export class VaultStatisticsView extends ItemView {
 	}
 
 	private renderRatio(parent: HTMLElement): void {
-		const m = this.vaultMetrics;
-		const own = m.ownNotes;
-		const source = m.sourceNotes;
-		const concept = m.conceptNotes;
+		const { ratioExcludedFolders, ratioExcludedTags } = this.getSettings();
+		const { own, source, concept, excluded } = this.collector.computeRatioCard(ratioExcludedFolders, ratioExcludedTags);
+		const labels = t().view.ratio;
 		const total = own + source + concept;
 
 		const section = parent.createDiv({ cls: 'vfs-section vfs-ratio' });
-		section.createEl('h4', { text: t().view.ratio.title, cls: 'vfs-section-title' });
+		section.createEl('h4', { text: labels.title, cls: 'vfs-section-title' });
+		if (excluded.length) section.createDiv({ cls: 'vfs-ratio-caption', text: labels.excluded(excluded.join(', ')) });
 
 		if (total === 0) {
 			section.createDiv({
 				cls: 'vfs-empty',
-				text: t().view.ratio.empty,
+				text: excluded.length ? labels.filteredEmpty : labels.empty,
 			});
 			return;
 		}
@@ -488,13 +488,12 @@ export class VaultStatisticsView extends ItemView {
 
 		const legend = section.createDiv({ cls: 'vfs-ratio-legend' });
 		const classified = own + source;
-		this.appendLegend(legend, 'own', t().view.ratio.own, own, classified > 0 ? own / classified : 0, true);
-		this.appendLegend(legend, 'source', t().view.ratio.source, source, classified > 0 ? source / classified : 0, true);
-		if (concept > 0) {
-			// Concept share is computed against the full classified set so it
-			// communicates "this much of your tagged corpus is grey zone".
-			this.appendLegend(legend, 'concept', t().view.ratio.concept, concept, concept / total, false);
+		if (classified > 0) {
+			this.appendLegend(legend, 'own', labels.own, own, own / classified);
+			this.appendLegend(legend, 'source', labels.source, source, source / classified);
+			section.createDiv({ cls: 'vfs-ratio-caption', text: labels.denominator });
 		}
+		if (concept > 0) this.appendLegend(legend, 'concept', labels.concept, concept);
 	}
 
 	private appendRatioSegment(bar: HTMLElement, cls: string, value: number): void {
@@ -513,12 +512,11 @@ export class VaultStatisticsView extends ItemView {
 		kind: 'own' | 'source' | 'concept',
 		label: string,
 		count: number,
-		share: number,
-		showPct: boolean,
+		share?: number,
 	): void {
 		const item = parent.createSpan({ cls: `vfs-ratio-leg vfs-ratio-leg-${kind}` });
 		item.createSpan({ cls: `vfs-ratio-swatch vfs-ratio-swatch-${kind}` });
-		const text = showPct ? `${percentString(share)} ${label} · ${count}` : `${count} ${label}`;
+		const text = share !== undefined ? `${percentString(share)} ${label} · ${count}` : `${count} ${label}`;
 		item.createSpan({ cls: 'vfs-ratio-leg-text', text });
 	}
 

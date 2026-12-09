@@ -4,6 +4,9 @@ All notable changes to this plugin are recorded here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+- The **Own vs source** card can exclude folders and tags, including their descendants. Matching notes are omitted even if classified as own, source or concept; vault totals and history are unaffected ([#80](https://github.com/jtprogru/obsidian-vault-full-statistics-plugin/issues/80)).
+
 ## [1.26.1] - 2026-12-06
 
 ### Fixed

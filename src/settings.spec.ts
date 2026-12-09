@@ -148,6 +148,8 @@ function pages(all: AnyDef[]): PageDef[] {
 /** Keys managed by a list editor rather than a bound control. */
 const LIST_MANAGED_KEYS: SettingsKey[] = [
 	"excludedFolders",
+	"ratioExcludedFolders",
+	"ratioExcludedTags",
 	"ownTags",
 	"ownFolders",
 	"sourceTags",
@@ -479,6 +481,20 @@ describe("list mutation", () => {
 		await Promise.resolve();
 
 		expect(settings.canonicalTags).toEqual(["y"]);
+		expect(restartCollector).not.toHaveBeenCalled();
+	});
+
+	test('ratio exclusions start empty and clearing them persists without a rescan', async () => {
+		expect(DEFAULT_SETTINGS.ratioExcludedFolders).toEqual([]);
+		expect(DEFAULT_SETTINGS.ratioExcludedTags).toEqual([]);
+		const { tab, settings, saveSettings, restartCollector } = makeTab({ ratioExcludedFolders: ['Journal'], ratioExcludedTags: ['archive'] });
+		const items = tab.getSettingDefinitions();
+		listNamed(items, 'Folders excluded from this card').onDelete!(0);
+		listNamed(items, 'Tags excluded from this card').onDelete!(0);
+		await Promise.resolve();
+		expect(settings.ratioExcludedFolders).toEqual([]);
+		expect(settings.ratioExcludedTags).toEqual([]);
+		expect(saveSettings).toHaveBeenCalledTimes(2);
 		expect(restartCollector).not.toHaveBeenCalled();
 	});
 
