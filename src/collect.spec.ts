@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { Component, Events, MetadataCache, TFile, Vault } from 'obsidian';
 import { FullVaultMetricsCollector, NoteMetricsCollector, isPluginGeneratedNote } from './collect';
 import { FullVaultMetrics } from './metrics';
+import { HistoryStore, snapshotsToCsv } from './historyStore';
 
 function makeMetadataCache(tags: Record<string, number>): MetadataCache {
 	const mc = new MetadataCache();
@@ -474,6 +475,59 @@ describe("NoteMetricsCollector.collect — own/source/concept classification", (
 		const second = await nmc.collect(file, meta);
 		expect(second).not.toBeNull();
 		expect(second?.metrics.ownNotes).toBe(1);
+	});
+});
+
+describe('Own vs source card exclusions', () => {
+	const setup = () => {
+		const vault = new FullVaultMetrics();
+		const collector = new FullVaultMetricsCollector(new Component()).setFullVaultMetrics(vault);
+		const notes = new NoteMetricsCollector().setOwnTags(['thought']).setOwnFolders(['Journal'])
+			.setSourceTags(['book']).setConceptTags(['concept']);
+		async function put(path: string, inline: string[], frontmatter: string[] = []) {
+			const point = { line: 0, col: 0, offset: 0 };
+			const result = await notes.collect({ path } as TFile, {
+				tags: inline.map(tag => ({ tag, position: { start: point, end: point } })),
+				frontmatter: { tags: frontmatter },
+			});
+			if (result) collector.update(path, result);
+		}
+		return { vault, collector, put };
+	};
+
+	test('either exclusion wins over own; global metrics, snapshots and CSV stay unfiltered', async () => {
+		const { vault, collector, put } = setup();
+		await put('Journal/2026/day.md', ['#thought', '#Archive']);
+		await put('Notes/idea.md', ['#thought']);
+		await put('Notes/book.md', [], ['book']);
+		const history = new HistoryStore();
+		const today = new Date(2026, 0, 1);
+		history.recordIfNeeded(today, vault);
+		const csv = snapshotsToCsv(history.all());
+		for (const [folders, tags] of [[['Journal/'], []], [[], [' #ARCHIVE ']], [['Journal'], ['archive']]]) {
+			expect(collector.computeRatioCard(folders, tags)).toMatchObject({ own: 1, source: 1, concept: 0 });
+		}
+		expect(collector.computeRatioCard([], [])).toEqual({ own: 2, source: 1, concept: 0, excluded: [] });
+		expect(vault).toMatchObject({ notes: 3, ownNotes: 2, sourceNotes: 1 });
+		expect(history.recordIfNeeded(today, vault)).toBe(false);
+		expect(snapshotsToCsv(history.all())).toBe(csv);
+	});
+
+	test('nested tag vetoes all roles; folder and tag siblings survive; edits and moves refresh counts', async () => {
+		const { collector, put } = setup();
+		await put('Journal/day.md', ['#book', '#concept'], ['Journal/Daily']);
+		await put('Journalism/story.md', ['#thought', '#journalism']);
+		const filtered = () => collector.computeRatioCard([], ['#JOURNAL']);
+		expect(filtered()).toEqual({ own: 1, source: 0, concept: 0, excluded: ['#journal'] });
+		expect(collector.computeRatioCard(['Journal'], [])).toMatchObject({ own: 1, source: 0, concept: 0 });
+		await put('Journal/day.md', ['#book', '#concept']);
+		expect(filtered()).toMatchObject({ own: 2, source: 1, concept: 1 });
+		await put('Journal/day.md', ['#book', '#concept'], ['journal/weekly']);
+		expect(filtered()).toMatchObject({ own: 1, source: 0, concept: 0 });
+		expect(collector.computeRatioCard([], ['journal/daily'])).toMatchObject({ own: 2, source: 1, concept: 1 });
+		collector.update('Journal/day.md', null);
+		await put('Notes/day.md', ['#book', '#concept']);
+		expect(collector.computeRatioCard(['Journal'], [])).toMatchObject({ own: 1, source: 1, concept: 1 });
 	});
 });
 

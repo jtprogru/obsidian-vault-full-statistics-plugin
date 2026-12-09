@@ -176,6 +176,12 @@
 
 /* Own / source ratio bar */
 
+.vfs-ratio-caption {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}
+
 .vfs-ratio-bar {
 	display: flex;
 	width: 100%;

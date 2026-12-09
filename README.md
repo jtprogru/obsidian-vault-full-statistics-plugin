@@ -102,6 +102,14 @@ Editable lists — excluded folders, the tag sets, folder groups, inbox folders 
   - **Concept tags** (default: `concept`) — the grey zone between own and source.
   - **Concept folders** (default: none) — folders whose notes count as concepts whether or not they carry a concept tag, for vaults that sort concepts by location instead of tagging each one.
 
+### Own vs source (side view)
+
+Under **Side view → Own vs source**, choose folders or enter tags to exclude **only from this card**. Both lists start empty. A match in either list removes the entire note from the bar and legend, including its concept segment. Exclusions take precedence: a `#thought` note with `#archive` is still an own note everywhere else, but not on this card if you exclude `#archive`. Vault totals, status bar, other cards, history and CSV keep their usual counts.
+
+Folders include subfolders (`Journal` does not match `Journalism`). Excluded tags match inline and frontmatter tags regardless of case or leading `#`, including descendants: `journal` matches `#journal/daily` but not `#journalism`. To hide only daily notes, exclude `journal/daily`, not `journal`. This does not change the exact-tag rules for classifying notes. Clear both lists to restore the full comparison.
+
+Own and source percentages use the remaining **own + source** counts, not the vault total or the number of unique notes. A note classified as both contributes to both; concepts appear in the bar but are not added to this denominator.
+
 ### Metrics (side view)
 
 Toggle which secondary metrics appear in the side view's grid below the hero panel:
@@ -173,6 +181,7 @@ No. `isDesktopOnly` is set in the manifest. The metric pipeline (vault scan + me
 **How do I exclude a specific note or folder from statistics?**
 
 - **From counts entirely** — add the folder to **Excluded folders**.
+- **From Own vs source only** — exclude a folder or tag under **Side view → Own vs source**. This wins over classification and leaves all other statistics unchanged.
 - **From tangle detection only** — use the **Tangles exclude** list (note path or folder prefix).
 
 **My CSV export saves to vault instead of disk.**

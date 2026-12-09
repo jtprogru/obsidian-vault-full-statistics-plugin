@@ -10,6 +10,7 @@ import {
 	InboxHealthNotes,
 } from './inbox';
 import { countWords } from './text';
+import { isCanonical } from './taxonomy';
 
 enum FileType {
 	Unknown = 0,
@@ -19,6 +20,13 @@ enum FileType {
 export interface CollectResult {
 	metrics: FullVaultMetrics;
 	tags: Set<string>;
+}
+
+interface RatioCardCounts {
+	own: number;
+	source: number;
+	concept: number;
+	excluded: string[];
 }
 
 export interface GroupAggregate {
@@ -41,7 +49,7 @@ export class FullVaultMetricsCollector {
 	private readonly owner: Component;
 	private vault!: Vault;
 	private metadataCache!: MetadataCache;
-	private readonly data: Map<string, FullVaultMetrics> = new Map();
+	private readonly data = new Map<string, CollectResult>();
 	private backlog: Set<string> = new Set();
 	private vaultMetrics: FullVaultMetrics = new FullVaultMetrics();
 	private intervalId: number | null = null;
@@ -71,6 +79,7 @@ export class FullVaultMetricsCollector {
 	private orphanCountCache: { gen: number; count: number } | null = null;
 	private sourcesTraceCache: { gen: number; result: { withTrace: number; dangling: string[] } } | null = null;
 	private tagOccurrencesCache: { gen: number; record: Record<string, number>; size: number } | null = null;
+	private ratioCache: { gen: number; key: string; result: RatioCardCounts } | null = null;
 	private aggregateCache: { gen: number; key: string; result: GroupAggregate[] } | null = null;
 	private inboxHealthCache: { gen: number; hourBucket: number; result: InboxHealth } | null = null;
 	private linkValencyCache: { gen: number; incoming: Map<string, number>; outgoing: Map<string, number> } | null = null;
@@ -467,39 +476,56 @@ export class FullVaultMetricsCollector {
 		return this.noteMetricsCollector.collect(file, metadata, content);
 	}
 
-	public update(fileOrPath: TFile | string, resultOrMetrics: CollectResult | FullVaultMetrics | null, _tags?: Set<string>) {
+	public update(fileOrPath: TFile | string, resultOrMetrics: CollectResult | FullVaultMetrics | null, tags?: Set<string>) {
 		const key = (fileOrPath instanceof TFile) ? fileOrPath.path : fileOrPath;
 
-		let metrics: FullVaultMetrics | null;
-		if (resultOrMetrics === null) {
-			metrics = null;
-		} else if (resultOrMetrics instanceof FullVaultMetrics) {
-			metrics = resultOrMetrics;
-		} else {
-			metrics = resultOrMetrics.metrics;
-		}
+		const result = resultOrMetrics instanceof FullVaultMetrics
+			? { metrics: resultOrMetrics, tags: tags ?? new Set<string>() }
+			: resultOrMetrics;
 
-		this.vaultMetrics?.dec(this.data.get(key) ?? new FullVaultMetrics());
+		this.vaultMetrics?.dec(this.data.get(key)?.metrics ?? new FullVaultMetrics());
 
-		if (metrics == null) {
+		if (result === null) {
 			this.data.delete(key);
 			// Drop signature too — otherwise the cache grows unbounded across
 			// long sessions with file churn (deletes + renames).
 			this.noteMetricsCollector.invalidateCache(key);
 		} else {
-			this.data.set(key, metrics);
+			this.data.set(key, result);
 		}
 
 		// data changed → all gen-keyed graph derivatives are stale.
 		this.bumpGeneration();
 
-		this.vaultMetrics?.inc(metrics);
+		this.vaultMetrics?.inc(result?.metrics ?? null);
 		// NOTE: tag count refresh is intentionally NOT called per file. During
 		// a mass-load every update() bumps the generation, which invalidates
 		// tagOccurrencesCache; calling refreshTagCount() here would force a
 		// fresh metadataCache.getTags() walk per file — O(tags×files) per
 		// batch. Callers (processBacklog, single-file event handlers) refresh
 		// the tag count once at the right granularity instead.
+	}
+
+	public computeRatioCard(excludedFolders: string[], excludedTags: string[]): RatioCardCounts {
+		const folders = [...new Set(excludedFolders.map(f => f.trim().replace(/\/+$/, '')).filter(Boolean))];
+		const tags = normalizeTagSet(excludedTags);
+		if (!folders.length && !tags.size) {
+			const { ownNotes: own, sourceNotes: source, conceptNotes: concept } = this.vaultMetrics;
+			return { own, source, concept, excluded: [] };
+		}
+		const key = JSON.stringify([folders, [...tags]]);
+		if (this.ratioCache?.gen === this.generation && this.ratioCache.key === key) return this.ratioCache.result;
+
+		const result = { own: 0, source: 0, concept: 0, excluded: [...folders, ...Array.from(tags, t => '#' + t)] };
+		for (const [path, note] of this.data) {
+			if (matchesAnyFolder(path, folders)) continue;
+			if (tags.size && Array.from(note.tags).some(t => isCanonical(t, tags))) continue;
+			result.own += note.metrics.ownNotes;
+			result.source += note.metrics.sourceNotes;
+			result.concept += note.metrics.conceptNotes;
+		}
+		this.ratioCache = { gen: this.generation, key, result };
+		return result;
 	}
 
 	/**
@@ -531,7 +557,7 @@ export class FullVaultMetricsCollector {
 		}
 
 		const linked = this.computeLinkedPaths();
-		for (const [path, m] of this.data) {
+		for (const [path, { metrics: m }] of this.data) {
 			const isOrphan = !linked.has(path);
 			for (const g of normalized) {
 				if (matchesAnyFolder(path, g.paths)) {
@@ -648,7 +674,7 @@ export class FullVaultMetricsCollector {
 
 		const ownPaths = new Set<string>();
 		const sourcePaths = new Set<string>();
-		for (const [path, m] of this.data) {
+		for (const [path, { metrics: m }] of this.data) {
 			if (m.ownNotes > 0) ownPaths.add(path);
 			if (m.sourceNotes > 0) sourcePaths.add(path);
 		}
