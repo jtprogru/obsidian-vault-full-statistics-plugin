@@ -47,6 +47,8 @@ export interface FullStatisticsPluginSettings {
 	showDanglingList: boolean,
 	countEmbeddedLinks: boolean,
 	excludedFolders: string[],
+	ratioExcludedFolders: string[],
+	ratioExcludedTags: string[],
 	ownTags: string[],
 	ownFolders: string[],
 	sourceTags: string[],
@@ -109,6 +111,8 @@ export const DEFAULT_SETTINGS: FullStatisticsPluginSettings = {
 	showDanglingList: true,
 	countEmbeddedLinks: true,
 	excludedFolders: [],
+	ratioExcludedFolders: [],
+	ratioExcludedTags: [],
 	ownTags: ["thought", "synthesis", "fleeting"],
 	ownFolders: [],
 	sourceTags: ["book", "article", "video", "lecture", "literature", "literature-note"],
@@ -496,6 +500,7 @@ export class FullStatisticsPluginSettingTab extends PluginSettingTab {
 					// Pointless while the interface is already English.
 					visible: () => this.plugin.settings.language !== 'en',
 				},
+				this.ratioFilters(),
 				this.metrics(),
 				this.folderBreakdown(),
 				this.sourcesTrace(),
@@ -511,6 +516,30 @@ export class FullStatisticsPluginSettingTab extends PluginSettingTab {
 			type: 'group',
 			heading: t().settings.toolsHeading,
 			items: [this.tangles()],
+		};
+	}
+
+	private ratioFilters(): SettingDefinitionPage<SettingsKey> {
+		const s = this.plugin.settings;
+		const labels = t().settings.ratioFilters;
+		return {
+			type: 'page',
+			name: t().view.ratio.title,
+			desc: labels.desc,
+			displayValue: () => s.ratioExcludedFolders.some(f => f.trim().replace(/\/+$/, ''))
+				|| s.ratioExcludedTags.some(tag => tag.trim().replace(/^#/, '')) ? t().settings.on : t().settings.off,
+			items: [
+				this.stringList({
+					name: labels.folders, desc: labels.desc, placeholder: t().settings.counting.ownFoldersPlaceholder,
+					addLabel: t().settings.addFolder, pick: 'folder',
+					get: () => s.ratioExcludedFolders, set: items => { s.ratioExcludedFolders = items; },
+				}),
+				this.stringList({
+					name: labels.tags, desc: labels.desc, placeholder: labels.tagPlaceholder,
+					addLabel: t().settings.addTag,
+					get: () => s.ratioExcludedTags, set: items => { s.ratioExcludedTags = items; },
+				}),
+			],
 		};
 	}
 
