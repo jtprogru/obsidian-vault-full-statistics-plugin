@@ -1,6 +1,6 @@
 import { setLocale, resolveUiLocale, resolveFormatLocale, t } from './i18n';
 import { plural } from './i18n/plural';
-import { numberFormat, compactFormat, percentString, getFormatLocale } from './i18n/format';
+import { numberFormat, compactFormat, percentString, ratioPercentages, getFormatLocale } from './i18n/format';
 import { en } from './i18n/locales/en';
 import { ru } from './i18n/locales/ru';
 import { DEFAULT_SETTINGS } from './settings';
@@ -146,6 +146,25 @@ describe("percentString", () => {
 	test("stays tight in Russian", () => {
 		setLocale('ru');
 		expect(percentString(0.6667)).toBe("67%");
+	});
+});
+
+describe('ratioPercentages', () => {
+	test.each([
+		[1, 7, '13%', '87%'],
+		[3, 5, '38%', '62%'],
+		[1, 2, '33%', '67%'],
+		[0, 1, '0%', '100%'],
+		[1, 0, '100%', '0%'],
+	] as const)('%i own and %i source', (own, source, ownPct, sourcePct) => {
+		expect(ratioPercentages(own, own + source)).toEqual([ownPct, sourcePct]);
+	});
+
+	test('the two displayed shares always add up to 100%', () => {
+		for (let own = 0; own <= 200; own++) {
+			const [a, b] = ratioPercentages(own, 200);
+			expect(parseInt(a, 10) + parseInt(b, 10)).toBe(100);
+		}
 	});
 });
 

@@ -66,7 +66,17 @@ export function fractionFormat(locale: string = formatLocale): Intl.NumberFormat
  * convention wants it tight anyway. Only the grouping follows the locale.
  */
 export function percentString(v: number): string {
-	return `${numberFormat().format(Math.round(v * 100))}%`;
+	return wholePercent(Math.round(v * 100));
+}
+
+function wholePercent(value: number): string {
+	return `${numberFormat().format(value)}%`;
+}
+
+export function ratioPercentages(own: number, total: number): [string, string] {
+	// Rounding both halves independently can turn 12.5% + 87.5% into 101%.
+	const ownPct = Math.round(own * 100 / total);
+	return [wholePercent(ownPct), wholePercent(100 - ownPct)];
 }
 
 /**

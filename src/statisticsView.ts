@@ -4,7 +4,7 @@ import { FullVaultMetricsCollector, GroupAggregate } from './collect';
 import { HistoryStore } from './historyStore';
 import { t } from './i18n';
 import { en } from './i18n/locales/en';
-import { compactFormat, fractionFormat, numberFormat, percentString } from './i18n/format';
+import { compactFormat, fractionFormat, numberFormat, percentString, ratioPercentages } from './i18n/format';
 import { FullStatisticsPluginSettings } from './settings';
 import { findRareTags, findUnknownTags, normalizeCanonical, TagFinding } from './taxonomy';
 import { InboxBucket } from './inbox';
@@ -485,8 +485,9 @@ export class VaultStatisticsView extends ItemView {
 		this.appendRatioSegment(bar, 'vfs-ratio-source', source);
 
 		const legend = section.createDiv({ cls: 'vfs-ratio-legend' });
-		this.appendLegend(legend, 'own', labels.own, own, own / total);
-		this.appendLegend(legend, 'source', labels.source, source, source / total);
+		const [ownPct, sourcePct] = ratioPercentages(own, total);
+		this.appendLegend(legend, 'own', labels.own, own, ownPct);
+		this.appendLegend(legend, 'source', labels.source, source, sourcePct);
 	}
 
 	private appendRatioSegment(bar: HTMLElement, cls: string, value: number): void {
@@ -505,11 +506,11 @@ export class VaultStatisticsView extends ItemView {
 		kind: 'own' | 'source',
 		label: string,
 		count: number,
-		share: number,
+		percentage: string,
 	): void {
 		const item = parent.createSpan({ cls: `vfs-ratio-leg vfs-ratio-leg-${kind}` });
 		item.createSpan({ cls: `vfs-ratio-swatch vfs-ratio-swatch-${kind}` });
-		const text = `${percentString(share)} ${label} · ${count}`;
+		const text = `${percentage} ${label} · ${count}`;
 		item.createSpan({ cls: 'vfs-ratio-leg-text', text });
 	}
 
