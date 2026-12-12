@@ -4,8 +4,16 @@ All notable changes to this plugin are recorded here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-13
+
 ### Added
-- The **Own vs source** card can exclude folders and tags, including their descendants. The bar and legend compare only own and source after exclusions. Concepts remain a separate vault-wide metric; vault totals and history are unaffected ([#80](https://github.com/jtprogru/obsidian-vault-full-statistics-plugin/issues/80)).
+- Exclude folders and tags under **Side view → Own vs source**. A match in either list hides the note from this card only, even if it also has an own or source tag. Subfolders and nested tags are included. Both lists start empty; vault totals, other cards and history stay unchanged ([#80](https://github.com/jtprogru/obsidian-vault-full-statistics-plugin/issues/80)).
+
+### Changed
+- The **Own vs source** bar and legend now compare the same two categories. The vault-wide concept count remains available under **Metrics → Concepts**.
+
+### Fixed
+- Rounded percentages on the card now add up to 100%. For example, 1 own note and 7 sources display as 13% and 87% instead of 13% and 88%.
 
 ## [1.26.1] - 2026-12-06
 
