@@ -31,7 +31,7 @@ Quantify the shape of your knowledge base: counts, ratios, and trends right insi
 ### Side view (`Open vault statistics` command)
 
 - **Hero panel** — notes, total words, QoV in big readable type
-- **Own vs source ratio bar** — your thinking vs external material, with concepts as a grey zone
+- **Own vs source ratio bar** — your thinking vs external material; both the bar and legend compare own to source
 - **Metrics grid** — links, tags, concepts, orphans, average words per note (each toggleable)
 - **Sources with trace** — how many source notes are linked from your own notes; surfaces dangling sources as clickable pills
 - **Inbox health** — notes in inbox folders or tagged for review, bucketed by age (<1d / 1–7d / 7–30d / 30+d)
@@ -104,11 +104,11 @@ Editable lists — excluded folders, the tag sets, folder groups, inbox folders 
 
 ### Own vs source (side view)
 
-Under **Side view → Own vs source**, choose folders or enter tags to exclude **only from this card**. Both lists start empty. A match in either list removes the entire note from the bar and legend, including its concept segment. Exclusions take precedence: a `#thought` note with `#archive` is still an own note everywhere else, but not on this card if you exclude `#archive`. Vault totals, status bar, other cards, history and CSV keep their usual counts.
+Under **Side view → Own vs source**, choose folders or enter tags to exclude **only from this card**. Both lists start empty. A match in either list removes the entire note from the bar and legend. Exclusions take precedence: a `#thought` note with `#archive` is still an own note everywhere else, but not on this card if you exclude `#archive`. Vault totals, status bar, other cards, history and CSV keep their usual counts.
 
 Folders include subfolders (`Journal` does not match `Journalism`). Excluded tags match inline and frontmatter tags regardless of case or leading `#`, including descendants: `journal` matches `#journal/daily` but not `#journalism`. To hide only daily notes, exclude `journal/daily`, not `journal`. This does not change the exact-tag rules for classifying notes. Clear both lists to restore the full comparison.
 
-Own and source percentages use the remaining **own + source** counts, not the vault total or the number of unique notes. A note classified as both contributes to both; concepts appear in the bar but are not added to this denominator.
+Own and source percentages use the remaining **own + source** counts, not the vault total or the number of unique notes. A note classified as both contributes to both. Concepts have no segment in the comparison. Their vault-wide count is available separately under **Metrics → Concepts** and is not affected by these filters.
 
 ### Metrics (side view)
 

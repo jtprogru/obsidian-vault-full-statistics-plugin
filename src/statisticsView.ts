@@ -465,18 +465,17 @@ export class VaultStatisticsView extends ItemView {
 
 	private renderRatio(parent: HTMLElement): void {
 		const { ratioExcludedFolders, ratioExcludedTags } = this.getSettings();
-		const { own, source, concept, excluded } = this.collector.computeRatioCard(ratioExcludedFolders, ratioExcludedTags);
+		const { own, source } = this.collector.computeRatioCard(ratioExcludedFolders, ratioExcludedTags);
 		const labels = t().view.ratio;
-		const total = own + source + concept;
+		const total = own + source;
 
 		const section = parent.createDiv({ cls: 'vfs-section vfs-ratio' });
 		section.createEl('h4', { text: labels.title, cls: 'vfs-section-title' });
-		if (excluded.length) section.createDiv({ cls: 'vfs-ratio-caption', text: labels.excluded(excluded.join(', ')) });
 
 		if (total === 0) {
 			section.createDiv({
 				cls: 'vfs-empty',
-				text: excluded.length ? labels.filteredEmpty : labels.empty,
+				text: labels.empty,
 			});
 			return;
 		}
@@ -484,16 +483,10 @@ export class VaultStatisticsView extends ItemView {
 		const bar = section.createDiv({ cls: 'vfs-ratio-bar' });
 		this.appendRatioSegment(bar, 'vfs-ratio-own', own);
 		this.appendRatioSegment(bar, 'vfs-ratio-source', source);
-		this.appendRatioSegment(bar, 'vfs-ratio-concept', concept);
 
 		const legend = section.createDiv({ cls: 'vfs-ratio-legend' });
-		const classified = own + source;
-		if (classified > 0) {
-			this.appendLegend(legend, 'own', labels.own, own, own / classified);
-			this.appendLegend(legend, 'source', labels.source, source, source / classified);
-			section.createDiv({ cls: 'vfs-ratio-caption', text: labels.denominator });
-		}
-		if (concept > 0) this.appendLegend(legend, 'concept', labels.concept, concept);
+		this.appendLegend(legend, 'own', labels.own, own, own / total);
+		this.appendLegend(legend, 'source', labels.source, source, source / total);
 	}
 
 	private appendRatioSegment(bar: HTMLElement, cls: string, value: number): void {
@@ -509,14 +502,14 @@ export class VaultStatisticsView extends ItemView {
 	 */
 	private appendLegend(
 		parent: HTMLElement,
-		kind: 'own' | 'source' | 'concept',
+		kind: 'own' | 'source',
 		label: string,
 		count: number,
-		share?: number,
+		share: number,
 	): void {
 		const item = parent.createSpan({ cls: `vfs-ratio-leg vfs-ratio-leg-${kind}` });
 		item.createSpan({ cls: `vfs-ratio-swatch vfs-ratio-swatch-${kind}` });
-		const text = share !== undefined ? `${percentString(share)} ${label} · ${count}` : `${count} ${label}`;
+		const text = `${percentString(share)} ${label} · ${count}`;
 		item.createSpan({ cls: 'vfs-ratio-leg-text', text });
 	}
 

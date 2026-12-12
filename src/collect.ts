@@ -25,8 +25,6 @@ export interface CollectResult {
 interface RatioCardCounts {
 	own: number;
 	source: number;
-	concept: number;
-	excluded: string[];
 }
 
 export interface GroupAggregate {
@@ -510,19 +508,18 @@ export class FullVaultMetricsCollector {
 		const folders = [...new Set(excludedFolders.map(f => f.trim().replace(/\/+$/, '')).filter(Boolean))];
 		const tags = normalizeTagSet(excludedTags);
 		if (!folders.length && !tags.size) {
-			const { ownNotes: own, sourceNotes: source, conceptNotes: concept } = this.vaultMetrics;
-			return { own, source, concept, excluded: [] };
+			const { ownNotes: own, sourceNotes: source } = this.vaultMetrics;
+			return { own, source };
 		}
 		const key = JSON.stringify([folders, [...tags]]);
 		if (this.ratioCache?.gen === this.generation && this.ratioCache.key === key) return this.ratioCache.result;
 
-		const result = { own: 0, source: 0, concept: 0, excluded: [...folders, ...Array.from(tags, t => '#' + t)] };
+		const result = { own: 0, source: 0 };
 		for (const [path, note] of this.data) {
 			if (matchesAnyFolder(path, folders)) continue;
 			if (tags.size && Array.from(note.tags).some(t => isCanonical(t, tags))) continue;
 			result.own += note.metrics.ownNotes;
 			result.source += note.metrics.sourceNotes;
-			result.concept += note.metrics.conceptNotes;
 		}
 		this.ratioCache = { gen: this.generation, key, result };
 		return result;

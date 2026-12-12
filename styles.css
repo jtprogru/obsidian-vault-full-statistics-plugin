@@ -176,12 +176,6 @@
 
 /* Own / source ratio bar */
 
-.vfs-ratio-caption {
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-	overflow-wrap: anywhere;
-}
-
 .vfs-ratio-bar {
 	display: flex;
 	width: 100%;
@@ -193,20 +187,11 @@
 
 .vfs-ratio-own {
 	background: var(--color-green, var(--interactive-accent));
-	min-width: 2px;
 	flex-grow: var(--vfs-grow, 0);
 }
 
 .vfs-ratio-source {
 	background: var(--color-blue, var(--text-accent));
-	min-width: 2px;
-	flex-grow: var(--vfs-grow, 0);
-}
-
-.vfs-ratio-concept {
-	background: var(--background-modifier-border-hover, var(--text-faint));
-	min-width: 2px;
-	opacity: 0.85;
 	flex-grow: var(--vfs-grow, 0);
 }
 
@@ -244,18 +229,10 @@
 	background: var(--color-blue, var(--text-accent));
 }
 
-.vfs-ratio-swatch-concept {
-	background: var(--background-modifier-border-hover, var(--text-faint));
-}
-
 .vfs-ratio-leg-text {
 	color: var(--text-normal);
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-
-.vfs-ratio-leg-concept .vfs-ratio-leg-text {
-	color: var(--text-muted);
 }
 
 /* Secondary metrics grid */

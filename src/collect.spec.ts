@@ -505,29 +505,39 @@ describe('Own vs source card exclusions', () => {
 		history.recordIfNeeded(today, vault);
 		const csv = snapshotsToCsv(history.all());
 		for (const [folders, tags] of [[['Journal/'], []], [[], [' #ARCHIVE ']], [['Journal'], ['archive']]]) {
-			expect(collector.computeRatioCard(folders, tags)).toMatchObject({ own: 1, source: 1, concept: 0 });
+			expect(collector.computeRatioCard(folders, tags)).toEqual({ own: 1, source: 1 });
 		}
-		expect(collector.computeRatioCard([], [])).toEqual({ own: 2, source: 1, concept: 0, excluded: [] });
+		expect(collector.computeRatioCard([], [])).toEqual({ own: 2, source: 1 });
 		expect(vault).toMatchObject({ notes: 3, ownNotes: 2, sourceNotes: 1 });
 		expect(history.recordIfNeeded(today, vault)).toBe(false);
 		expect(snapshotsToCsv(history.all())).toBe(csv);
 	});
 
-	test('nested tag vetoes all roles; folder and tag siblings survive; edits and moves refresh counts', async () => {
+	test('concept-only notes stay in vault metrics but not in the comparison', async () => {
+		const { collector, vault, put } = setup();
+		await put('Notes/concept.md', ['#concept']);
+		expect(collector.computeRatioCard([], [])).toEqual({ own: 0, source: 0 });
+		await put('Notes/mixed.md', ['#concept', '#thought', '#archive']);
+		expect(collector.computeRatioCard([], [])).toEqual({ own: 1, source: 0 });
+		expect(collector.computeRatioCard([], ['archive'])).toEqual({ own: 0, source: 0 });
+		expect(vault.conceptNotes).toBe(2);
+	});
+
+	test('nested tag vetoes both roles; folder and tag siblings survive; edits and moves refresh counts', async () => {
 		const { collector, put } = setup();
 		await put('Journal/day.md', ['#book', '#concept'], ['Journal/Daily']);
 		await put('Journalism/story.md', ['#thought', '#journalism']);
 		const filtered = () => collector.computeRatioCard([], ['#JOURNAL']);
-		expect(filtered()).toEqual({ own: 1, source: 0, concept: 0, excluded: ['#journal'] });
-		expect(collector.computeRatioCard(['Journal'], [])).toMatchObject({ own: 1, source: 0, concept: 0 });
+		expect(filtered()).toEqual({ own: 1, source: 0 });
+		expect(collector.computeRatioCard(['Journal'], [])).toEqual({ own: 1, source: 0 });
 		await put('Journal/day.md', ['#book', '#concept']);
-		expect(filtered()).toMatchObject({ own: 2, source: 1, concept: 1 });
+		expect(filtered()).toEqual({ own: 2, source: 1 });
 		await put('Journal/day.md', ['#book', '#concept'], ['journal/weekly']);
-		expect(filtered()).toMatchObject({ own: 1, source: 0, concept: 0 });
-		expect(collector.computeRatioCard([], ['journal/daily'])).toMatchObject({ own: 2, source: 1, concept: 1 });
+		expect(filtered()).toEqual({ own: 1, source: 0 });
+		expect(collector.computeRatioCard([], ['journal/daily'])).toEqual({ own: 2, source: 1 });
 		collector.update('Journal/day.md', null);
 		await put('Notes/day.md', ['#book', '#concept']);
-		expect(collector.computeRatioCard(['Journal'], [])).toMatchObject({ own: 1, source: 1, concept: 1 });
+		expect(collector.computeRatioCard(['Journal'], [])).toEqual({ own: 1, source: 1 });
 	});
 });
 
