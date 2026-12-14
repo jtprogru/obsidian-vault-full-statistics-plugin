@@ -4,6 +4,11 @@ All notable changes to this plugin are recorded here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-14
+
+### Added
+- **Prefer classification tags over folders** under **What gets counted → Note classification**. Turn it on to use folders as defaults: if any Own, Source or Concept tag matches, the note gets all matching tag categories and no folder categories. For example, a note tagged `#thought` in a Source folder counts only as Own, while an unrelated tag like `#topic` leaves the folder rule in effect. The option is off by default. Switching it recalculates statistics in the background without reloading the plugin or changing past days’ snapshots ([#90](https://github.com/jtprogru/obsidian-vault-full-statistics-plugin/issues/90)).
+
 ## [1.27.0] - 2026-12-13
 
 ### Added
