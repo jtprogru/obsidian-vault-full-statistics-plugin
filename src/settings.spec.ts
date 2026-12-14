@@ -1,4 +1,5 @@
 import type { SettingDefinitionItem } from 'obsidian';
+import { setLocale } from './i18n';
 
 import {
 	DEFAULT_SETTINGS,
@@ -401,8 +402,9 @@ describe("page summaries", () => {
 		expect(resolve(page(withFolders, "Note classification").displayValue, "")).toBe("4 own / 8 source");
 	});
 
-	test("a side classified only by folder is not flagged", () => {
+	test.each([false, true])('a side classified only by folder is not flagged (prefer tags: %s)', preferTags => {
 		const foldersOnly = defs({
+			preferClassificationTagsOverFolders: preferTags, conceptTags: [],
 			ownTags: [], ownFolders: ["01. Journal"],
 			sourceTags: [], sourceFolders: ["02. Reading"],
 		});
@@ -535,6 +537,23 @@ describe("setControlValue", () => {
 		const { tab } = makeTab();
 		await tab.setControlValue('rareTagThreshold', 7);
 		expect(tab.getControlValue('rareTagThreshold')).toBe(7);
+	});
+});
+
+describe('Classification tag precedence', () => {
+	afterEach(() => setLocale('en'));
+
+	test.each([
+		['en', 'Note classification', 'Prefer classification tags over folders', /classification tag/i],
+		['ru', 'Классификация заметок', 'Отдавать приоритет тегам классификации перед папками', /тег классификации/i],
+	] as const)('offers a disabled-by-default toggle in %s', (locale, title, name, description) => {
+		setLocale(locale);
+		const items = page(defs({ ownFolders: ['Courses'], sourceFolders: ['Reading'], conceptFolders: ['Ideas'] }), title).items;
+		const key = 'preferClassificationTagsOverFolders';
+		expect(items?.find(d => isControl(d) && d.control.key === key)).toMatchObject({
+			name, desc: expect.stringMatching(description), control: { type: 'toggle', key, defaultValue: false },
+		});
+		expect(DEFAULT_SETTINGS[key]).toBe(false);
 	});
 });
 

@@ -124,6 +124,11 @@ export class FullVaultMetricsCollector {
 		return this;
 	}
 
+	public setPreferClassificationTagsOverFolders(value: boolean): this {
+		this.noteMetricsCollector.setPreferClassificationTagsOverFolders(value);
+		return this;
+	}
+
 	public setOwnTags(tags: string[]) {
 		this.noteMetricsCollector.setOwnTags(tags);
 		return this;
@@ -785,6 +790,7 @@ type NoteSignature = { links: number; tagKey: string; mtime: number; words: numb
 
 export class NoteMetricsCollector {
 	private countEmbeddedLinks = true;
+	private preferClassificationTagsOverFolders = false;
 	private readonly signatureCache: Map<string, NoteSignature> = new Map();
 	private ownTags: Set<string> = new Set();
 	private ownFolders: string[] = [];
@@ -796,6 +802,14 @@ export class NoteMetricsCollector {
 	public setCountEmbeddedLinks(value: boolean): this {
 		if (this.countEmbeddedLinks !== value) {
 			this.countEmbeddedLinks = value;
+			this.clearCache();
+		}
+		return this;
+	}
+
+	public setPreferClassificationTagsOverFolders(value: boolean): this {
+		if (this.preferClassificationTagsOverFolders !== value) {
+			this.preferClassificationTagsOverFolders = value;
 			this.clearCache();
 		}
 		return this;
@@ -861,12 +875,13 @@ export class NoteMetricsCollector {
 		metrics.links = linkCount;
 		metrics.tags = noteTags.size;
 		metrics.words = content ? countWords(content) : 0;
-		metrics.ownNotes = (hasIntersection(noteTags, this.ownTags)
-			|| matchesAnyFolder(file.path, this.ownFolders)) ? 1 : 0;
-		metrics.sourceNotes = (hasIntersection(noteTags, this.sourceTags)
-			|| matchesAnyFolder(file.path, this.sourceFolders)) ? 1 : 0;
-		metrics.conceptNotes = (hasIntersection(noteTags, this.conceptTags)
-			|| matchesAnyFolder(file.path, this.conceptFolders)) ? 1 : 0;
+		const ownTag = hasIntersection(noteTags, this.ownTags);
+		const sourceTag = hasIntersection(noteTags, this.sourceTags);
+		const conceptTag = hasIntersection(noteTags, this.conceptTags);
+		const useFolders = !this.preferClassificationTagsOverFolders || !(ownTag || sourceTag || conceptTag);
+		metrics.ownNotes = (ownTag || (useFolders && matchesAnyFolder(file.path, this.ownFolders))) ? 1 : 0;
+		metrics.sourceNotes = (sourceTag || (useFolders && matchesAnyFolder(file.path, this.sourceFolders))) ? 1 : 0;
+		metrics.conceptNotes = (conceptTag || (useFolders && matchesAnyFolder(file.path, this.conceptFolders))) ? 1 : 0;
 		metrics.quality = linkCount;
 
 		this.signatureCache.set(file.path, { links: linkCount, tagKey, mtime, words: metrics.words });
