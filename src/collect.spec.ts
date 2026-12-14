@@ -10,6 +10,14 @@ function makeMetadataCache(tags: Record<string, number>): MetadataCache {
 	return mc;
 }
 
+function tagMetadata(inline: readonly string[], frontmatter: string[] = []) {
+	const point = { line: 0, col: 0, offset: 0 };
+	return {
+		tags: inline.map(tag => ({ tag, position: { start: point, end: point } })),
+		frontmatter: { tags: frontmatter },
+	};
+}
+
 function makeMetrics(notes: number, links: number): FullVaultMetrics {
 	const m = new FullVaultMetrics();
 	m.notes = notes;
@@ -114,6 +122,93 @@ describe('FullVaultMetricsCollector — vault membership', () => {
 		expect(metrics.notes).toBe(0);
 		expect([...collector.listNotePaths()]).toEqual([]);
 		expect(cachedRead).toHaveBeenCalledTimes(1);
+	});
+
+	async function createClassifiedNote(tag?: string, path = 'Reading/Idea.md') {
+		const { collector, metrics, vaultEvents, cacheEvents, files, vaultNotes, cache } = startCollector();
+		collector.setOwnTags(['thought']).setOwnFolders(['Courses']).setSourceFolders(['Reading'])
+			.setConceptTags(['concept']).setConceptFolders(['Ideas']).setPreferClassificationTagsOverFolders(true);
+		const metadata = jest.spyOn(cache, 'getFileCache');
+		if (tag) metadata.mockReturnValue(tagMetadata([tag]));
+		async function create() {
+			const file = Object.assign(new TFile(), { path });
+			vaultNotes.add(file);
+			files.set(path, file);
+			vaultEvents.emit('create', file);
+			await jest.runAllTimersAsync();
+			return file;
+		}
+		const note = await create();
+		async function remove() {
+			files.delete(note.path);
+			vaultNotes.delete(note);
+			vaultEvents.emit('delete', note);
+			await jest.runAllTimersAsync();
+		}
+		async function changeTag(value: string) {
+			metadata.mockReturnValue(tagMetadata([value]));
+			cacheEvents.emit('changed', note);
+			await jest.runAllTimersAsync();
+		}
+		async function move(to: string) {
+			const oldPath = note.path;
+			files.delete(oldPath);
+			note.path = to;
+			files.set(to, note);
+			vaultEvents.emit('rename', note, oldPath);
+			await jest.runAllTimersAsync();
+		}
+		return { metrics, collector, changeTag, move, remove, create };
+	}
+
+	test('late indexing replaces a source folder with an own tag', async () => {
+		const { metrics, changeTag } = await createClassifiedNote();
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 0, sourceNotes: 1 });
+		await changeTag('#thought');
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 1, sourceNotes: 0 });
+	});
+
+	test('replacing one tag at the same mtime switches own to concept to source', async () => {
+		const { metrics, collector, changeTag } = await createClassifiedNote('#thought');
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 1, sourceNotes: 0, conceptNotes: 0 });
+		await changeTag('#concept');
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 0, sourceNotes: 0, conceptNotes: 1 });
+		expect(collector.computeRatioCard([], [])).toEqual({ own: 0, source: 0 });
+		expect([metrics.ownPct(), metrics.sourcePct()]).toEqual([0, 0]);
+		await changeTag('#topic');
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 0, sourceNotes: 1, conceptNotes: 0 });
+	});
+
+	test('moving a note with an unrelated tag applies the new folder', async () => {
+		const { metrics, collector, move } = await createClassifiedNote('#topic', 'Reading/Plain.md');
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 0, sourceNotes: 1 });
+		await move('Courses/Plain.md');
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 1, sourceNotes: 0 });
+		expect([...collector.listNotePaths()]).toEqual(['Courses/Plain.md']);
+		expect(collector.aggregateByGroups([{ name: 'Reading', paths: ['Reading'] }])[0].notes).toBe(0);
+	});
+
+	test('moving a tagged note changes its group and respects global exclusions', async () => {
+		const { metrics, collector, move } = await createClassifiedNote('#thought');
+		const groups = ['Reading', 'Ideas'].map(name => ({ name, paths: [name] }));
+		const ownByGroup = () => collector.aggregateByGroups(groups).map(group => group.ownNotes);
+		expect(ownByGroup()).toEqual([1, 0]);
+		await move('Ideas/Idea.md');
+		expect(ownByGroup()).toEqual([0, 1]);
+		expect(metrics).toMatchObject({ notes: 1, ownNotes: 1, sourceNotes: 0, conceptNotes: 0 });
+		await move('Archive/Idea.md');
+		expect(metrics).toMatchObject({ notes: 0, ownNotes: 0 });
+		expect([...collector.listNotePaths()]).toEqual([]);
+	});
+
+	test('recreating the same path with unchanged tags and mtime counts the new note', async () => {
+		const { metrics, remove, create } = await createClassifiedNote('#thought');
+		const own = { notes: 1, ownNotes: 1, sourceNotes: 0 };
+		expect(metrics).toMatchObject(own);
+		await remove();
+		expect(metrics).toMatchObject({ notes: 0, ownNotes: 0, sourceNotes: 0 });
+		await create();
+		expect(metrics).toMatchObject(own);
 	});
 
 	test('ordinary create, rename, exclusion and delete update the count without rescanning the vault', async () => {
@@ -478,6 +573,80 @@ describe("NoteMetricsCollector.collect — own/source/concept classification", (
 	});
 });
 
+describe('Classification tag precedence', () => {
+	function classifier() {
+		return new NoteMetricsCollector().setOwnTags(['thought']).setOwnFolders(['Courses'])
+			.setSourceTags(['lecture']).setSourceFolders(['Reading']).setConceptTags(['concept']);
+	}
+
+	test.each([
+		['Reading/01.md', [], [0, 1, 0], [0, 1, 0]],
+		['Reading/02.md', ['#topic'], [0, 1, 0], [0, 1, 0]],
+		['Reading/03.md', ['#thought'], [1, 1, 0], [1, 0, 0]],
+		['Courses/04.md', ['#lecture'], [1, 1, 0], [0, 1, 0]],
+		['Courses/05.md', ['#concept'], [1, 0, 1], [0, 0, 1]],
+		['Reading/06.md', ['#thought', '#concept'], [1, 1, 1], [1, 0, 1]],
+		['Courses/07.md', ['#thought', '#lecture'], [1, 1, 0], [1, 1, 0]],
+	] as const)('%s with %j', async (path, tags, off, on) => {
+		for (const [collector, [ownNotes, sourceNotes, conceptNotes]] of [
+			[classifier(), off], [classifier().setPreferClassificationTagsOverFolders(true), on],
+		] as const) {
+			const result = await collector.collect({ path } as TFile, tagMetadata(tags));
+			expect(result?.metrics).toMatchObject({ notes: 1, ownNotes, sourceNotes, conceptNotes });
+		}
+	});
+
+	test.each([
+		['Ideas/a.md', ['#thought'], [], 1, 0, 0],
+		['Ideas/a.md', [], [], 0, 0, 1],
+		['Ideas/a.md', ['#shared'], [], 1, 1, 0],
+		['Courses/Books/a.md', ['#topic'], [], 1, 1, 0],
+		['Reading/a.md', ['#topic'], ['Thought', 'concept'], 1, 0, 1],
+		['Reading/a.md', ['#thought/daily'], [], 0, 1, 0],
+		['ReadingList/a.md', ['#topic'], [], 0, 0, 0],
+		['a.md', ['#thought', '#lecture', '#concept'], ['thought'], 1, 1, 1],
+	] as const)('fallback for %s with %j and frontmatter %j', async (path, tags, fm, ownNotes, sourceNotes, conceptNotes) => {
+		const collector = classifier().setConceptFolders(['Ideas']).setSourceFolders(['Reading', 'Courses/Books'])
+			.setOwnTags(['thought', 'shared']).setSourceTags(['lecture', 'shared'])
+			.setPreferClassificationTagsOverFolders(true);
+		const result = await collector.collect({ path } as TFile, tagMetadata(tags, [...fm]));
+		expect(result?.metrics).toMatchObject({ notes: 1, ownNotes, sourceNotes, conceptNotes });
+	});
+
+	test('uses folders when all tag rules are empty', async () => {
+		const collector = classifier().setOwnTags([]).setSourceTags([]).setConceptTags([])
+			.setPreferClassificationTagsOverFolders(true);
+		const result = await collector.collect({ path: 'Reading/a.md' } as TFile, tagMetadata(['#thought']));
+		expect(result?.metrics).toMatchObject({ notes: 1, ownNotes: 0, sourceNotes: 1, conceptNotes: 0 });
+	});
+
+	test('invalidates the signature only when precedence changes and retains unrelated tags', async () => {
+		const collector = classifier();
+		const file = Object.assign(new TFile(), { path: 'Reading/Idea.md' });
+		const meta = tagMetadata(['#thought', '#archive/daily']);
+		const collect = () => collector.collect(file, meta, 'body');
+		const both = { ownNotes: 1, sourceNotes: 1, conceptNotes: 0 };
+		const own = { ownNotes: 1, sourceNotes: 0, conceptNotes: 0 };
+		expect((await collect())?.metrics).toMatchObject(both);
+		expect(collector.peekSignature(file, meta)).toBe(true);
+		expect(await collect()).toBeUndefined();
+
+		collector.setPreferClassificationTagsOverFolders(true);
+		expect(collector.peekSignature(file, meta)).toBe(false);
+		const result = await collect();
+		expect(result?.metrics).toMatchObject(own);
+		expect(result?.tags).toEqual(new Set(['thought', 'archive/daily']));
+		collector.setPreferClassificationTagsOverFolders(true);
+		expect(collector.peekSignature(file, meta)).toBe(true);
+		collector.setPreferClassificationTagsOverFolders(false);
+		expect((await collect())?.metrics).toMatchObject(both);
+		collector.setPreferClassificationTagsOverFolders(true);
+		expect((await collect())?.metrics).toMatchObject(own);
+		meta.tags.shift();
+		expect((await collect())?.metrics).toMatchObject({ ownNotes: 0, sourceNotes: 1, conceptNotes: 0 });
+	});
+});
+
 describe('Own vs source card exclusions', () => {
 	const setup = () => {
 		const vault = new FullVaultMetrics();
@@ -485,11 +654,7 @@ describe('Own vs source card exclusions', () => {
 		const notes = new NoteMetricsCollector().setOwnTags(['thought']).setOwnFolders(['Journal'])
 			.setSourceTags(['book']).setConceptTags(['concept']);
 		async function put(path: string, inline: string[], frontmatter: string[] = []) {
-			const point = { line: 0, col: 0, offset: 0 };
-			const result = await notes.collect({ path } as TFile, {
-				tags: inline.map(tag => ({ tag, position: { start: point, end: point } })),
-				frontmatter: { tags: frontmatter },
-			});
+			const result = await notes.collect({ path } as TFile, tagMetadata(inline, frontmatter));
 			if (result) collector.update(path, result);
 		}
 		return { vault, collector, put };

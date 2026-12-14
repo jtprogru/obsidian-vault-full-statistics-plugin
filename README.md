@@ -66,7 +66,7 @@ After enabling, the status bar shows a count. Click to cycle through statistics;
 
 Open the side view via `Open vault statistics` (command palette or ribbon icon). Sections beyond the hero are opt-in — enable Folder breakdown, Sources-with-trace, Inbox health, Tag taxonomy drift, and History in settings to surface them.
 
-For own/source classification, configure your own/source/concept tags in settings (defaults: `thought`, `book`, `concept`, etc.). Any note carrying one of those tags is counted accordingly. Each of the three also has a matching folders list, for vaults that sort notes by location instead of tagging each one.
+Under **What gets counted → Note classification**, choose tags, folders, or both for Own, Source and Concept. To make an exception for a note without moving it, turn on **Prefer classification tags over folders** and give the note a matching tag.
 
 ## Settings reference
 
@@ -94,13 +94,23 @@ Editable lists — excluded folders, the tag sets, folder groups, inbox folders 
 - **Count embedded links** — on by default. Links counts regular links, every entry in Obsidian’s `metadata.embeds` (notes, headings, blocks, images, PDFs and Markdown embeds), and frontmatter links. Turn it off to count only regular and frontmatter links. For example, 2 regular links + 3 embeds + 1 frontmatter link gives **6** with this enabled and **3** with it disabled. Repeated occurrences count separately, including missing targets; embedded note contents are not scanned recursively. Changing this setting recalculates Links and QoV in the status bar and side view, plus folder Links totals, without restarting Obsidian. Orphans, Trace and Tangles keep using Obsidian’s existing graph. The current day’s history snapshot updates after metrics settle; past days stay unchanged. Storage and CSV formats are unchanged.
 
 - **Excluded folders** — folders to skip entirely (templates, archives, plugin data). Added through the vault folder picker; matched as path prefix with a `/` boundary.
-- **Note classification** — the three tag sets and their matching folder lists behind own/source and the hero panel. A side counts as configured when it has a tag or a folder; the entry warns only when own or source has neither, because the ratio is meaningless then.
+- **Note classification** — by default, each category matches by tag or folder. A note can count as both Own and Source. The settings page warns if either side has no tags or folders configured.
+  - **Prefer classification tags over folders** (default: off) — turn this on to use folders as defaults. If any configured Own, Source or Concept tag matches, the note gets all matching tag categories and no folder categories. If none match, all matching folders still apply. Classification tags match exactly: `#thought/daily` does not match `thought`.
   - **Own tags** (default: `thought`, `synthesis`, `fleeting`) — mark notes as your own thinking.
-  - **Own folders** (default: none) — folders whose notes count as your own thinking whether or not they carry an own tag.
+  - **Own folders** (default: none) — folders for your own thinking, including subfolders.
   - **Source tags** (default: `book`, `article`, `video`, `lecture`, `literature`, `literature-note`) — mark notes about external material.
-  - **Source folders** (default: none) — folders whose notes count as external material whether or not they carry a source tag.
+  - **Source folders** (default: none) — folders for external material, including subfolders.
   - **Concept tags** (default: `concept`) — the grey zone between own and source.
-  - **Concept folders** (default: none) — folders whose notes count as concepts whether or not they carry a concept tag, for vaults that sort concepts by location instead of tagging each one.
+  - **Concept folders** (default: none) — folders for concepts, including subfolders.
+
+For example, add `Reading/` to **Source folders** and `Courses/` to **Own folders**. With the default tags (`thought` for Own, `lecture` for Source, `concept` for Concept), the same notes count as follows:
+
+| Folder | Tags | Default | Prefer classification tags |
+| --- | --- | --- | --- |
+| `Reading/` | `#topic` | Source | Source |
+| `Reading/` | `#thought` | Own + Source | Own |
+| `Courses/` | `#concept` | Own + Concept | Concept only |
+| `Courses/` | `#thought #lecture` | Own + Source | Own + Source |
 
 ### Own vs source (side view)
 
@@ -161,16 +171,16 @@ Quality of Vault = total links ÷ total notes. A measure of how interconnected y
 The plugin counts Markdown notes only and skips Excalidraw drawings and Kanban boards (they're file containers, not text). It also skips excluded folders configured in settings. If a number still looks off, check whether your vault contains `.excalidraw.md` files or notes with `excalidraw-plugin` / `kanban-plugin` in frontmatter.
 
 **The side view is empty / shows "no notes classified yet" — why?**
-The own/source ratio needs notes tagged with own or source tags. Out of the box the defaults are sensible (`#thought`, `#book`, `#article`, ...), but if you use different tag names, configure them in settings. The hero panel and metrics grid render regardless.
+The comparison needs at least one Own or Source note left after the card’s exclusions. Either a tag or a folder can classify it. A Concept-only note still counts toward Notes and Concepts but has no segment in the comparison. The hero panel and metrics grid render regardless.
 
 **When are history snapshots taken?**
 Once per local day, debounced by 10 seconds after the last metric update. The very first snapshot appears once your vault metrics settle on first load. A second day is required before the sparkline can render a trend.
 
 **How do I set up own/source classification for my own taxonomy?**
 
-1. Decide on tag names that represent your own thinking versus external material.
-2. Add them to **Own tags** / **Source tags** in settings (the leading `#` is optional).
-3. The collector restarts and reclassifies on save — no Obsidian restart needed.
+1. Open **What gets counted → Note classification** and set the Own and Source tags or folders for your vault. The leading `#` is optional.
+2. If tags should override folder rules, enable **Prefer classification tags over folders**.
+3. Changing the rules or the switch recalculates statistics in the background without reloading the plugin. Past days’ snapshots stay unchanged.
 
 **What's a "tangle"?**
 A note that bridges large parts of your graph — high incoming-link count, high outgoing-link count, or both. Useful for finding MOCs (maps of content), index notes, and accidentally over-connected hubs. Detection mode (AND/OR/SUM) and thresholds are configurable.

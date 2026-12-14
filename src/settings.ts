@@ -49,6 +49,7 @@ export interface FullStatisticsPluginSettings {
 	excludedFolders: string[],
 	ratioExcludedFolders: string[],
 	ratioExcludedTags: string[],
+	preferClassificationTagsOverFolders: boolean,
 	ownTags: string[],
 	ownFolders: string[],
 	sourceTags: string[],
@@ -113,6 +114,7 @@ export const DEFAULT_SETTINGS: FullStatisticsPluginSettings = {
 	excludedFolders: [],
 	ratioExcludedFolders: [],
 	ratioExcludedTags: [],
+	preferClassificationTagsOverFolders: false,
 	ownTags: ["thought", "synthesis", "fleeting"],
 	ownFolders: [],
 	sourceTags: ["book", "article", "video", "lecture", "literature", "literature-note"],
@@ -151,6 +153,7 @@ export const DEFAULT_SETTINGS: FullStatisticsPluginSettings = {
 const COLLECTOR_KEYS: ReadonlySet<string> = new Set<SettingsKey>([
 	"countEmbeddedLinks",
 	"excludedFolders",
+	"preferClassificationTagsOverFolders",
 	"ownTags",
 	"ownFolders",
 	"sourceTags",
@@ -415,6 +418,11 @@ export class FullStatisticsPluginSettingTab extends PluginSettingTab {
 					status: () => s().ownTags.length + s().ownFolders.length === 0
 						|| s().sourceTags.length + s().sourceFolders.length === 0 ? 'warning' : null,
 					items: [
+						this.toggle(
+							t().settings.counting.preferClassificationTagsOverFoldersName,
+							'preferClassificationTagsOverFolders',
+							t().settings.counting.preferClassificationTagsOverFoldersDesc,
+						),
 						this.stringList({
 							name: t().settings.counting.ownTags,
 							desc: t().settings.counting.ownTagsDesc,

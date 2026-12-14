@@ -46,6 +46,7 @@ export default class FullStatisticsPlugin extends Plugin {
 			setFullVaultMetrics(this.vaultMetrics).
 			setCountEmbeddedLinks(this.settings.countEmbeddedLinks).
 			setExcludedFolders(this.settings.excludedFolders).
+			setPreferClassificationTagsOverFolders(this.settings.preferClassificationTagsOverFolders).
 			setOwnTags(this.settings.ownTags).
 			setOwnFolders(this.settings.ownFolders).
 			setSourceTags(this.settings.sourceTags).
@@ -333,6 +334,7 @@ export default class FullStatisticsPlugin extends Plugin {
 		this.vaultMetricsCollector
 			.setCountEmbeddedLinks(this.settings.countEmbeddedLinks)
 			.setExcludedFolders(this.settings.excludedFolders)
+			.setPreferClassificationTagsOverFolders(this.settings.preferClassificationTagsOverFolders)
 			.setOwnTags(this.settings.ownTags)
 			.setOwnFolders(this.settings.ownFolders)
 			.setSourceTags(this.settings.sourceTags)
