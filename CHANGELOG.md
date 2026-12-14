@@ -4,6 +4,16 @@ All notable changes to this plugin are recorded here. Format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.28.1] - 2026-12-14
+
+Maintenance release. The plugin code and styles are unchanged from 1.28.0.
+
+### Security
+- Pin `glob` to 14.0.9 and `minimatch` to 11.0.13 in the Jest dependency tree to address npm audit findings. These packages are used for development only.
+
+### Changed
+- Update `@swc/core` to 1.16.30, `@types/node` to 26.6.12 and `oxlint` to 1.97.0.
+
 ## [1.28.0] - 2026-12-14
 
 ### Added
