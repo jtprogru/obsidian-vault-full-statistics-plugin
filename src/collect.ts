@@ -56,7 +56,6 @@ export class FullVaultMetricsCollector {
 	// safe during mass-load because we also skip the per-tick graph recompute
 	// until the backlog is nearly drained — see processBacklog().
 	private batchSize: number = 16;
-	private intervalMs = 100;
 	// Threshold below which we resume per-tick orphan/trace recompute. While
 	// the backlog is above this, those derivatives are stale anyway (most
 	// notes still pending), so paying O(L) per tick is wasted work that
